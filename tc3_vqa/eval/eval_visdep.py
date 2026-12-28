@@ -18,7 +18,10 @@ def main():
     ap.add_argument("--max-model-len", type=int, default=8192)
     ap.add_argument("--smoke", action="store_true")
     a = ap.parse_args()
-    rows = json.load(open(a.input))["rows"]
+    data = json.load(open(a.input))
+    rows = data["rows"]
+    if "mcq_system" in data:            # the neutral-question control brings its own multiple-choice prompt
+        PROMPT["mcq"] = (data["mcq_system"], PROMPT["mcq"][1])
     if a.smoke:                         # a few rows of every (kind, condition) cell, for a quick end-to-end check
         seen, keep = {}, []
         for r in rows:

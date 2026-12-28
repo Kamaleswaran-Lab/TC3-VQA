@@ -29,6 +29,7 @@ that produced it and the scripts that scored the baseline models.
     scripts/                run_prompt_batch.py, which replays those prompts through the Messages API
     configs/                SLURM examples for the GPU steps
     docs/pipeline.md        every script of the build, in order
+    results/                model answers of the neutral-question control
 
 ## Installation
 
@@ -83,6 +84,17 @@ the same concept:
     python -m tc3_vqa.eval.rescore_release <package> <visdep dir> <results dir>      # reference values of the five models
     python -m tc3_vqa.eval.subset_results <package> <visdep dir> <results dir>       # adjudicated and model-consensus subsets
     TC3_VQA_VISDEP=<visdep dir> TC3_VQA_RESULTS=<results dir> python -m tc3_vqa.eval.uncertainty
+
+The neutral-question control asks the doctrine multiple-choice items without naming the intervention:
+
+    python -m tc3_vqa.eval.build_neutral_inputs
+    TC3_VQA_VISDEP=$TC3_VQA_WORK/neutral_question sbatch --export=ALL,MODEL=<hf id>,TAG=<tag> configs/visual_dependence.sbatch
+    python -m tc3_vqa.eval.score_neutral --collect
+
+`results/neutral_question.csv` holds the answers of the five models. It was added after version 1.2 of the dataset and is
+not in that package. Each row is one item under one frame condition; the letters follow the option order of
+`mcq/doctrine_mcq_easy.json`, and `donor` is the item the substituted frames came from. Without `--collect`,
+`score_neutral` recomputes the reported values from this file.
 
 `uncertainty` resamples source videos in a fixed order, so a rerun gives the same intervals. The run behind the deposited
 `results/uncertainty.json` did not fix this order; interval ends of a rerun differ from the deposited ones by at most
