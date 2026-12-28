@@ -30,6 +30,15 @@ Every prompt step writes batch_<k>.json files that the next script reads.
 21. prompt `anatomy_concept_audit.md`, then `construction.apply_anatomy_audit`; prompt `generic_body_parts.md` removes uncertain body parts from question stems.
 22. `consensus.consensus_perceive --model <hf id> --tag <tag>` runs one recognition voter; `consensus_collect` reads the API-served voter; `consensus_analyze` writes the vote per item.
 23. `release.fetch_source_meta` records channel, license and availability of every source video; `release.check_source_availability` re-checks reachability before a release.
-24. `adjudication.gold_notes` copies the raters' notes into the anonymized adjudication file.
-25. `release.frame_features` computes frozen image-encoder features of every frame on a GPU node.
-26. `release.build_release` assembles the full layout and `release.build_deposit` writes the public package.
+24. `release.frame_features` computes frozen image-encoder features of every frame on a GPU node.
+25. `release.build_release` assembles the full layout.
+
+Steps added for version 1.2:
+
+26. `verification.audit_clipped_spans` finds quotations that begin or end inside a sentence and proposes the full sentence; `verification.audit_edition_2021` compares answers quoted from the 2021 guidelines with the 2024 edition; `release.answer_text` holds the resulting text rules.
+27. `adjudication.combine_decisions <physician 1 file>` combines the two physicians' decisions (`adjudication/protocol.md` gives the rating and adjudication protocol).
+28. `release.license_screen` reads the license field and description fetched for every source; `release.composition_labels` writes the footage labels; `release.screen_descriptions` holds the screen for names and handles.
+29. `release.compare_frames <rebuilt frames> <log>` compares frames rebuilt by `fetch_frames` with the originals; `release.subset_frame_reconstruction` restricts the outcome to the released frames.
+30. `release.build_deposit` writes the public package. It calls `apply_exclusions`, `clean_release`, `construction_records`, `duplicate_footage`, `build_splits`, `export_gold_tables`, `export_result_records`, `export_detector`, `write_results_readme` and `make_croissant`, and ends with the checks `check_deposit_docs` and `check_deposit_text`.
+31. `eval.build_visdep_inputs`, `eval.eval_visdep` (GPU), `eval.score_visdep`, `eval.rescore_release`, `eval.recompute_release_results`, `eval.uncertainty` and `eval.subset_results` compute the results on the package of step 30; running step 30 again copies them in.
+32. `verification.recompute_nli_gate`, `eval.nli_scorer_ceiling` and `eval.nli_threshold_study` check the entailment scorer.

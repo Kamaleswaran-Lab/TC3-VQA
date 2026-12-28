@@ -23,7 +23,7 @@ def match_role(responses, items):
 
 def main():
     g = json.load(open(GOLD))
-    items = g['items']
+    items = {**g['items'], **g.get('items_removed_by_adjudication', {})}   # same objects: notes are written in place
     seen = set()
     for f in sorted(glob.glob(f'{RAW}/*.json')):
         responses = json.load(open(f))['responses']

@@ -26,7 +26,7 @@ KW = {
  "tccc_documentation": ["documentation","dd 1380","casualty card","record","marker","tccc card"],
 }
 
-# CORE intervention-specific terms — a non-anchor passage must contain >=1 to enter the pool (kills tangents like TBI/NPWT/DCR)
+# CORE intervention-specific terms: a non-anchor passage must contain >=1 to enter the pool (kills tangents like TBI/NPWT/DCR)
 CORE = {
  "tourniquet_application": ["tourniquet","windlass"],
  "tourniquet_conversion": ["tourniquet","windlass"],

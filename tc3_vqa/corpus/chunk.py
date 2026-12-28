@@ -41,7 +41,7 @@ _HEADING_NEGATIVE_PATTERNS = [
     re.compile(r"^\s*[A-Z]{2,5}\s+\d+(-\d+(\.\d+)?)?\s*$"),
     # Page footers / numbers only
     re.compile(r"^\s*\d+\s*$"),
-    # "section of the …" prose — start with lowercase "section"
+    # "section of the …" prose: start with lowercase "section"
     re.compile(r"^\s*section of\b", re.IGNORECASE),
 ]
 

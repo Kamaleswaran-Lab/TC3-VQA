@@ -7,7 +7,7 @@ from pathlib import Path
 
 ROOT = Path(EXPERIMENTS + '/consensus_perception')
 ITEMS = RELEASE + '/data/items.jsonl'
-GOLD = RELEASE + '/gold/gold_adjudication.json'
+GOLD = RELEASE + '/gold/ratings.json'
 PHYS = ('physician_1', 'physician_2')
 
 

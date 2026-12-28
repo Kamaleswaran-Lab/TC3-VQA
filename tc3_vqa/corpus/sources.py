@@ -20,7 +20,7 @@ class Source:
     notes: str = ""
 
 
-# ── Tier 1 (full text, auto-download targets) ─────────────────────────────────
+# Tier 1 (full text, auto-download targets)
 # URLs were verified manually; some need re-verification when the publisher rotates paths.
 TIER1: list[Source] = [
     Source(
@@ -147,7 +147,7 @@ TIER1: list[Source] = [
     ),
 ]
 
-# ── Tier 2 (cite-only) ────────────────────────────────────────────────────────
+# Tier 2 (cite-only)
 TIER2: list[Source] = [
     Source(id="naemt_tccc_textbook",   name="NAEMT TCCC Textbook (commercial)",
            tier=2, fetch="manual", policy="cite_only"),
@@ -164,7 +164,7 @@ TIER2: list[Source] = [
            tier=2, fetch="manual", policy="cite_only"),
 ]
 
-# ── Tier 3 (academic literature, API crawl in its own modules) ────────────────
+# Tier 3 (academic literature, API crawl in its own modules)
 TIER3: list[Source] = [
     Source(id="pubmed", name="PubMed (TCCC-related)", tier=3, fetch="api",
            notes="NCBI E-utilities. Query config lives in corpus_sources.md."),

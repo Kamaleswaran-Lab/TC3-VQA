@@ -7,6 +7,8 @@ DEP = RELEASE
 FRAMES = FRAMES      # every released frame, local copy
 ROOT = sys.argv[1] if len(sys.argv) > 1 else WORK + '/yolo_release'   # output dataset directory
 VAL_FRAC, SEED = 0.2, 0
+SPLIT = sys.argv[2] if len(sys.argv) > 2 else 'frame'       # 'video': hold out the test videos of the released split
+VIDEO_SPLIT = f'{RELEASE}/meta/splits/video_split.csv'   # video split manifest of the release
 
 
 def main():
@@ -19,14 +21,20 @@ def main():
         by_img[a['image_id']].append(a)
 
     ids = sorted(by_img)
-    rnd = random.Random(SEED)
-    rnd.shuffle(ids)
-    n_val = int(len(ids) * VAL_FRAC)
-    val = set(ids[:n_val])
+    if SPLIT == 'video':                 # held out = frames of test-split video groups (duplicate footage merged)
+        import csv
+        vsplit = {r['video_id']: r['split'] for r in csv.DictReader(open(VIDEO_SPLIT))}
+        val = {i for i in ids if vsplit[img[i]['file_name'].split('__')[0]] == 'test'}
+        assert {img[i]['file_name'].split('__')[0] for i in ids} <= set(vsplit)
+    else:
+        rnd = random.Random(SEED)
+        rnd.shuffle(ids)
+        n_val = int(len(ids) * VAL_FRAC)
+        val = set(ids[:n_val])
 
     # keep every class represented in train: move an image back if a class would otherwise be train-empty
     cls_train = Counter(cid0[a['category_id']] for i in ids if i not in val for a in by_img[i])
-    for k in range(len(names)):
+    for k in range(len(names) if SPLIT == 'frame' else 0):   # video split: no moves, frames stay with their video
         if cls_train[k] == 0:
             for i in list(val):
                 if any(cid0[a['category_id']] == k for a in by_img[i]):

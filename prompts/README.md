@@ -2,8 +2,9 @@
 
 These are the prompts of the construction steps that were run by a vision-language model with file access.
 The model read the frames and the batch file itself and wrote its JSON back to the batch output file. The prompt
-text is reproduced as it was run; template variables appear as placeholders such as {batch_file}. Each file starts
-with a note on the step, its input and its output.
+text is the one used in the construction sessions; template variables appear as placeholders such as {batch_file}. The
+session logs were not retained, so the text cannot be checked against them, and model identifiers and decoding
+settings were not recorded. Each file starts with a note on the step, its input and its output.
 
 scripts/run_prompt_batch.py replays a prompt through the Messages API. It attaches the frames as images, appends the
 batch items as JSON and stores the reply as the batch output, so the file-handling instructions inside a prompt are

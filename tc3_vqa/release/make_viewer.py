@@ -154,8 +154,8 @@ def main():
         for m in json.load(open(f'{D}/mcq/doctrine_mcq_{kind}.json'))['items']:
             mcq.setdefault(m['id'], {'gold': m['gold']})[kind] = m['options']
     free = {json.loads(l)['item_id']: json.loads(l)['free_gen_answer'] for l in open(f'{D}/eval/ablation_freegen.jsonl')}
-    gold_raw = json.load(open(f'{D}/gold/gold_adjudication.json'))['items']
-    gold = {k: {'f': v.get('difficulty_flag')} for k, v in gold_raw.items()}
+    gold_raw = json.load(open(f'{D}/gold/ratings.json'))['items']
+    gold = {k: {'f': v.get('n_physicians_not_correct')} for k, v in gold_raw.items()}
     shipped = set(os.listdir(f'{D}/frames'))
 
     os.makedirs(OUT, exist_ok=True)

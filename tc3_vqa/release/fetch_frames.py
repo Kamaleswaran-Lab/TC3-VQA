@@ -1,5 +1,6 @@
 # Regenerates frames from their source videos: downloads each video with yt-dlp, grabs the frame at the recorded
-# timestamp with ffmpeg and applies the caption-mask rectangles. Age-restricted sources need --cookies.
+# timestamp with ffmpeg and applies the caption-mask rectangles. Sources that
+# need a signed-in session are skipped.
 import argparse, json, os, subprocess, sys, tempfile
 from PIL import Image, ImageDraw
 
@@ -29,7 +30,7 @@ def main():
     ap.add_argument("--core", default=os.path.join(here, "..", "data", "items.jsonl"))
     ap.add_argument("--out", default=os.path.join(here, "..", "frames"))
     ap.add_argument("--workdir", default=None, help="cache for downloaded videos (default: temp dir)")
-    ap.add_argument("--cookies", default=None, help="cookies.txt for age-restricted sources")
+    ap.add_argument("--cookies", default=None, help="passed to yt-dlp unchanged (sources that need a signed-in session)")
     ap.add_argument("--video", default=None, help="only this video_id")
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
@@ -39,7 +40,7 @@ def main():
         r = json.loads(line)
         if a.video and r["video_id"] != a.video: continue
         for ref in r["frame_refs"]:
-            if ref.get("local_path"): continue  # pixels already shipped (public-domain / CC sources)
+            if ref.get("local_path"): continue  # image already shipped (the one CC BY source)
             todo.setdefault(r["video_id"], {})[ref["frame_id"]] = (ref["timestamp_s"], ref.get("mask_rects", []), r.get("requires_login", False))
     n_ok = n_fail = 0
     for vid, frames in todo.items():
@@ -47,7 +48,7 @@ def main():
             vp = download(vid, workdir, a.cookies)
         except subprocess.CalledProcessError:
             need = any(v[2] for v in frames.values())
-            print(f"[skip] {vid}: download failed{' (age-restricted: pass --cookies)' if need else ''}", file=sys.stderr)
+            print(f"[skip] {vid}: download failed{' (the source needs a signed-in session)' if need else ''}", file=sys.stderr)
             n_fail += len(frames); continue
         for fid, (t, rects, _) in frames.items():
             outp = os.path.join(a.out, fid)

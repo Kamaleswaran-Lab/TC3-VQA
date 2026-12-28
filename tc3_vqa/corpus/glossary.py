@@ -12,7 +12,7 @@ GLOSSARY_SOURCE_ID = "tccc_glossary_v1"
 
 # Each entry becomes one retrieval chunk. Citation_id format mirrors the rest of the corpus.
 # Sources for these definitions: TCCC Guidelines 25 Jan 2024, CoTCCC Skill Cards, ATP 4-02.11,
-# JTS CPGs, NAEMT TCCC course materials — they all use these acronyms but rarely write the
+# JTS CPGs, NAEMT TCCC course materials: they all use these acronyms but rarely write the
 # letter-by-letter expansion in a single passage.
 
 _ENTRIES: list[tuple[str, str]] = [

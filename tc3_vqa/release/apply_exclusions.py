@@ -28,9 +28,14 @@ def channel_of(v):
 def channel_cat(v):
     m=ytm.get(v,{}); ch=channel_of(v)
     if aud.get(v,{}).get('license_category')=='creative_commons' or 'creative' in (m.get('license') or '').lower(): return 'creative_commons'
-    if re.search(GOV_RE,ch,re.I): return 'us_government_public_domain'
+    if re.search(GOV_RE,ch,re.I): return 'us_government_channel'   # v1.2: uploader only; not a licence (see licensing audit)
     return 'standard' if ch else 'standard_unknown_channel'
-PIX_CATS={'creative_commons','us_government_public_domain'}
+PIX_CATS={'creative_commons','us_government_channel'}
+def public_channel(v):
+    # channel names are released only for organizational accounts (U.S. Government channels and the CC BY source);
+    # for every other source the URL identifies the video and the uploader's name is not repeated 
+    return channel_of(v) if channel_cat(v) in PIX_CATS else ''
+PIXEL_VIDEOS={'SFm0SI1osfg'}   # v1.2: the only source with a verified redistribution licence (CC BY); all others IDs + timestamps
 items=[json.loads(l) for l in open(f'{SRC}/core/tc3_vqa.jsonl')]
 windows=json.load(open(WINDOWS)) if os.path.exists(WINDOWS) else None
 
@@ -47,9 +52,37 @@ for it in items:
     (dropped if cat in DROP_CATS else kept).append((it,v,cat))
 # consensus gate: drop answerable items without >= 3/6 agreement and the refusals derived from them
 gate=json.load(open(GATE)); gate_drop=set(gate['drop'])
+# v1.2: strict plurality -- also drop an answerable item when another concept got as many non-none votes as the
+# released one (v1.1 broke 3-3 ties by voter order); plus two items whose frames show a junctional, not limb, scene
+def tie_items():
+    votes=defaultdict(Counter); rel={}
+    for t in gate['voters']:
+        for r in map(json.loads,open(os.path.join(os.path.dirname(GATE),f'{t}.jsonl'))):
+            rel[r['item_id']]=r['released_concept']
+            if r['vote'] and r['vote']!='none': votes[r['item_id']][r['vote']]+=1
+    return {i for i,c in votes.items() if c[rel[i]]>=3 and any(n>=c[rel[i]] for k,n in c.items() if k!=rel[i])}
+TIES=tie_items()-gate_drop
+assert TIES=={'ans_01076','ans_01092','ans_01093','ans_01442'}, TIES
+LABEL_ERROR={'ans_00324','ans_00739'}
+# v1.2: items removed by the physician adjudication (recognition removed: the labeled intervention could not be
+# confirmed from the frames)
+ADJ_OUTCOME=os.environ.get('TC3_VQA_ADJ_OUTCOME',WORK + '/adjudication/outcome.json')
+ADJ_REMOVED=set(json.load(open(ADJ_OUTCOME))['removed_items']) if os.path.exists(ADJ_OUTCOME) else set()
+print(f'adjudication outcome: {ADJ_OUTCOME if ADJ_REMOVED else "none"} ({len(ADJ_REMOVED)} items removed)')
+gate_drop|=TIES|LABEL_ERROR|ADJ_REMOVED
+# v1.2: two source videos show care of a real casualty (author review, 2026-12-24); their items that were still in
+# the release are excluded, with the refusal items derived from them
+REAL_CASUALTY_VIDEOS={'9iSzKauACPA','ZXu4LWQj5Bw'}
+REAL_CASUALTY={it['item_id'] for it,v,c in kept if v in REAL_CASUALTY_VIDEOS and it['task_type']=='answerable'}-gate_drop
+assert REAL_CASUALTY=={'ans_01172','ans_00429','ans_00553'}, REAL_CASUALTY
+gate_drop|=REAL_CASUALTY
 gated=[(it,v,c) for it,v,c in kept if it['item_id'] in gate_drop or (it['task_type']!='answerable' and it.get('src_item') in gate_drop)]
+def reason_of(it):
+    src=it['item_id'] if it['task_type']=='answerable' else it.get('src_item')
+    return 'label_error' if src in LABEL_ERROR else 'physician_adjudication' if src in ADJ_REMOVED else 'real_casualty_footage' if src in REAL_CASUALTY else 'consensus_gate'
 gated_ids={it['item_id'] for it,_,_ in gated}
 kept=[(it,v,c) for it,v,c in kept if it['item_id'] not in gated_ids]
+assert not any(v in REAL_CASUALTY_VIDEOS for _,v,_ in kept)
 
 if os.path.exists(OUT): shutil.rmtree(OUT)
 for d in ['core','segments','meta','gold','mcq','eval','frames','scripts']: os.makedirs(f'{OUT}/{d}',exist_ok=True)
@@ -62,16 +95,16 @@ for it,v,cat in kept:
     rec['source_url']=f'https://www.youtube.com/watch?v={v}'
     rec['source_license']=cat
     rec['requires_login']=cat in LOGIN_CATS
-    rec['source_channel']=channel_of(v)
+    rec['source_channel']=public_channel(v)
     rec['channel_category']=channel_cat(v)
-    rec['pixels_released']=channel_cat(v) in PIX_CATS
+    rec['pixels_released']=v in PIXEL_VIDEOS
     refs=[]; ts=[]
     for fp in it['frame_paths']:
         fv,si,wi,ci,t=parse_frame(fp); ts.append(t)
         base=os.path.basename(fp); masked_in_release=base.startswith('masked_frames__')
         fid=base[len('masked_frames__'):] if masked_in_release else base
         ref={'frame_id':fid,'video_id':fv,'timestamp_s':round(t,3),'shot_idx':si,'window_idx':wi,'candidate_idx':ci,'masked_in_release':masked_in_release}
-        if channel_cat(v) in PIX_CATS:
+        if v in PIXEL_VIDEOS:
             src=f'{SRC}/{fp}'
             if os.path.exists(src):
                 shutil.copy2(src,f'{OUT}/frames/{fid}'); ref['local_path']=f'frames/{fid}'; n_pix+=1
@@ -112,22 +145,33 @@ per_vid=Counter(v for _,v,_ in kept)
 with open(f'{OUT}/meta/source_videos.csv','w',newline='') as f:
     w=csv.writer(f); w.writerow(['video_id','source_url','license_category','channel','channel_category','requires_login','pixels_released','n_items','title'])
     for v,n in sorted(per_vid.items()):
-        c=aud[v]['license_category']; cc=channel_cat(v); w.writerow([v,f'https://www.youtube.com/watch?v={v}',c,channel_of(v),cc,c in LOGIN_CATS,cc in PIX_CATS,n,(ytm.get(v,{}).get('title') or aud[v].get('title',''))])
+        c=aud[v]['license_category']; cc=channel_cat(v); w.writerow([v,f'https://www.youtube.com/watch?v={v}',c,public_channel(v),cc,c in LOGIN_CATS,v in PIXEL_VIDEOS,n,(ytm.get(v,{}).get('title') or aud[v].get('title',''))])
 RIGHTS='source video removed or private at audit time; rights to redistribute stills do not transfer'
-CONSENSUS=('recognition not confirmed by the six-model consensus gate (fewer than 3 of 6 independent voters named the '
-           'released concept), or a refusal item derived from such an item')
-json.dump({'reasons':{'source_rights':RIGHTS,'consensus_gate':CONSENSUS},
+CONSENSUS=('recognition not confirmed by the six-model consensus gate (fewer than 3 of 6 voters named the '
+           'released concept, or another concept received as many votes), or a refusal item derived from such an item')
+LABEL='concept label contradicted by the frames on re-inspection (junctional scene released as limb tourniquet)'
+ADJ=('removed by the physician adjudication: the labeled intervention could not be confirmed from the frames (recognition '
+     'question removed, which removes the item), or a refusal item derived from such an item')
+REAL=('source video shows care of a real casualty; excluded after author review, or a refusal item derived from such an item')
+json.dump({'reasons':{'source_rights':RIGHTS,'consensus_gate':CONSENSUS,'label_error':LABEL,'physician_adjudication':ADJ,'real_casualty_footage':REAL},
            'items':[{'item_id':it['item_id'],'video_id':v,'license_category':c,'task_type':it['task_type'],'reason':'source_rights'} for it,v,c in dropped]
-                  +[{'item_id':it['item_id'],'video_id':v,'license_category':c,'task_type':it['task_type'],'reason':'consensus_gate',
+                  +[{'item_id':it['item_id'],'video_id':v,'license_category':c,'task_type':it['task_type'],'reason':reason_of(it),
                      **({'derived_from':it.get('src_item')} if it['task_type']!='answerable' else {'consensus_concept':gate['consensus'].get(it['item_id'])})} for it,v,c in gated]},
           open(f'{OUT}/meta/dropped_items.json','w'),indent=1)
 
 # gold (filter to kept)
 g=json.load(open(f'{SRC}/gold/gold_adjudication.json'))
+for v in g['items'].values(): v['n_physicians_not_correct']=v.pop('difficulty_flag')   # renamed in 1.2: not a difficulty measure
+g.pop('difficulty_flag_counts',None)
 g_items={k:v for k,v in g['items'].items() if k in kept_ids}
 g_drop=sorted(set(g['items'])-set(g_items))
+g['items_removed_by_adjudication']={k:g['items'][k] for k in sorted(ADJ_REMOVED) if k in g['items']}   # first-round ratings stay reproducible
+# rated candidates that never reached the adjudication (removed for the source or by the consensus gate): ratings and reason
+why_dropped={it['item_id']:'source_rights' for it,_,_ in dropped}|{it['item_id']:reason_of(it) for it,_,_ in gated}
+g['items_not_released']={k:{'reason':why_dropped[k],**g['items'][k]} for k in sorted(g['items']) if k not in kept_ids and k not in ADJ_REMOVED}
+assert all(v['reason'] in ('source_rights','consensus_gate') for v in g['items_not_released'].values())
 g.update({'items':g_items,'n_items':len(g_items),'dropped_item_ids':g_drop,
-          'difficulty_flag_counts':{str(k):sum(1 for v in g_items.values() if v['difficulty_flag']==k) for k in (0,1,2)},
+          'n_physicians_not_correct_counts':{str(k):sum(1 for v in g_items.values() if v['n_physicians_not_correct']==k) for k in (0,1,2)},
           'release_version':VERSION})
 json.dump(g,open(f'{OUT}/gold/gold_adjudication.json','w'),indent=1)
 

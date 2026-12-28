@@ -19,7 +19,7 @@ PUBMED_CIVILIAN_SOURCE_ID = "pubmed_civilian_trauma_v1"
 EUTILS = "https://eutils.ncbi.nlm.nih.gov/entrez/eutils"
 _UA = {"User-Agent": "TC3-VQA-corpus-builder/1.0 (research)"}
 
-# Stratified TCCC queries — kept narrow per query so the union of results spans the operationally relevant
+# Stratified TCCC queries: kept narrow per query so the union of results spans the operationally relevant
 # subspaces (massive hemorrhage, airway, respiration, circulation, hypothermia, evacuation, doctrine).
 TCCC_QUERIES: list[tuple[str, str]] = [
     ("tccc_general",
@@ -131,7 +131,7 @@ def efetch_abstracts(pmids: Iterable[str], batch_size: int = 200, delay: float =
 
 
 def _parse_pubmed_xml(xml_text: str) -> list[dict]:
-    # Lightweight XML parsing — stdlib ElementTree.  PubMed XML is well-formed.
+    # Lightweight XML parsing: stdlib ElementTree.  PubMed XML is well-formed.
     import xml.etree.ElementTree as ET
 
     root = ET.fromstring(xml_text)
@@ -206,7 +206,7 @@ def crawl_pubmed(
     (raw_dir / "records.json").write_text(json.dumps(records, indent=2, ensure_ascii=False))
     (raw_dir / "per_query_pmids.json").write_text(json.dumps(per_query, indent=2))
 
-    # Build chunks — one chunk per paper (title + abstract + MeSH).
+    # Build chunks: one chunk per paper (title + abstract + MeSH).
     chunks: list[Chunk] = []
     for idx, rec in enumerate(records):
         section = re.sub(r"\W+", "_", rec["journal"])[:60] or "unknown_journal"

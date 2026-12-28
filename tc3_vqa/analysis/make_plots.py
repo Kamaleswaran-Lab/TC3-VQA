@@ -6,6 +6,7 @@ import json, os
 import matplotlib
 matplotlib.use('Agg')
 import matplotlib.pyplot as plt
+import matplotlib.ticker
 from matplotlib import font_manager as fm
 from pathlib import Path
 
@@ -92,8 +93,13 @@ def fig_overview():
         a.barh(list(y), values, color=color, height=.7)
         a.set_yticks(list(y)); a.set_yticklabels(labels)
         for yy, v in zip(y, values):
-            a.text(v + max(values) * .02, yy, str(v), va='center', fontsize=7, color=ink)
+            a.text(v + max(values) * .02, yy, f'{v:,}', va='center', fontsize=7, color=ink)
         a.set_xlim(0, max(values) * 1.22)
+
+    def panel(a, letter, title):                       # bold lower-case panel letter, then the title (journal style)
+        a.set_title('     ' + title, loc='left')
+        a.annotate(letter, xy=(0, 1), xycoords='axes fraction', xytext=(0, 6), textcoords='offset points',
+                   fontsize=8.5, fontweight='bold', va='baseline', ha='left')
 
     # (a) refusal reasons
     names = {'blood_loss_volume': 'blood-loss volume', 'elapsed_time': 'elapsed time', 'vital_signs': 'vital signs',
@@ -101,7 +107,7 @@ def fig_overview():
              'off_frame_anatomy': 'off-frame anatomy', 'patient_history': 'patient history'}
     c = collections.Counter(x['refusal_reason'] for x in items if x['task_type'] == 'refusal').most_common()
     hbar(ax[0], [names[k] for k, _ in c], [v for _, v in c])
-    ax[0].set_title('(a) Refusal questions: information missing', loc='left')
+    panel(ax[0], 'a', 'Refusal questions: information missing')
 
     # (b) answer source by question type
     src_names = [('atp_4_02_11_casualty_response', 'ATP 4-02.11', '#2F5E23'), ('tccc_guidelines_2024_01_25', 'CoTCCC Guidelines 2024', '#7DA65B'),
@@ -119,12 +125,13 @@ def fig_overview():
     ax[1].set_yticks(range(len(groups))[::-1]); ax[1].set_yticklabels([g for g, _ in groups])
     ax[1].set_xlim(0, 100); ax[1].set_xlabel('% of answers')
     ax[1].legend(loc='lower center', bbox_to_anchor=(.5, -.62), ncol=2, handlelength=1, columnspacing=1)
-    ax[1].set_title('(b) Cited source, by question type', loc='left')
+    panel(ax[1], 'b', 'Cited source, by question type')
 
     # (c) equipment classes
     c = collections.Counter(b['label'] for x in ans for b in x['detection']).most_common(9)
     hbar(ax[2], [{'iv_io_catheter': 'IV/IO catheter'}.get(k, k.replace('_', ' ')) for k, _ in c], [v for _, v in c])
-    ax[2].set_title('(c) Equipment boxes, nine most frequent classes', loc='left')
+    panel(ax[2], 'c', 'Equipment boxes, nine most frequent classes')
+    ax[2].xaxis.set_major_formatter(matplotlib.ticker.FuncFormatter(lambda v, _: f'{v:,.0f}'))
 
     # (d) body region
     names = {'lower_extremity': 'lower extremity', 'upper_extremity': 'upper extremity', 'chest': 'chest', 'head_face': 'head or face',
@@ -132,7 +139,7 @@ def fig_overview():
              'unclear': 'unclear'}
     c = collections.Counter(x['observed_anatomy']['region'] for x in ans).most_common()
     hbar(ax[3], [names[k] for k, _ in c], [v for _, v in c])
-    ax[3].set_title('(d) Body region of the intervention', loc='left')
+    panel(ax[3], 'd', 'Body region of the intervention')
     fig.tight_layout(w_pad=2.0, h_pad=1.0)
     fig.savefig(f'{OUT}/fig_overview.pdf', bbox_inches='tight'); plt.close(fig)
     print('wrote fig_overview.pdf')

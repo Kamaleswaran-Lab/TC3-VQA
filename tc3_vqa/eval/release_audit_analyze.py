@@ -6,7 +6,7 @@ from collections import Counter
 from pathlib import Path
 
 ROOT = Path(EXPERIMENTS + '/release_audit')
-GOLD = RELEASE + '/gold/gold_adjudication.json'
+GOLD = RELEASE + '/gold/ratings.json'
 TAGS = ['qwen3vl32b', 'internvl3_78b', 'mistralsmall24b', 'medgemma27b']
 PHYS = ('physician_1', 'physician_2')
 # task -> (primary condition, control condition(s), verdict that counts as a pass on the primary condition)

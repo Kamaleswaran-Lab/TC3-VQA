@@ -2,11 +2,12 @@
 
 Code that built the TC3-VQA dataset and ran the evaluations in the accompanying paper. TC3-VQA is a visual
 question answering dataset for Tactical Combat Casualty Care (TC3). Each item pairs frames from a public TC3 video with a
-recognition question, a doctrine question, a clinical-reasoning question and a procedural question, or with a
-question the frames cannot answer. Doctrine, reasoning and procedural answers are verbatim passages of public TC3
-documents, cited by character offset.
+recognition question, a doctrine question, a procedural-reasoning question and a how-to question, or with a
+question the frames cannot answer. Doctrine, reasoning and how-to answers are verbatim passages of public TC3
+documents, cited by character offset, except four that physicians wrote. This code corresponds to version 1.2 of the
+dataset.
 
-The dataset is published separately at https://doi.org/10.5281/zenodo.23170287. This repository holds the scripts and prompts
+The dataset is published separately at https://doi.org/10.5281/zenodo.25705773. This repository holds the scripts and prompts
 that produced it and the scripts that scored the baseline models.
 
 ## Layout
@@ -17,13 +18,13 @@ that produced it and the scripts that scored the baseline models.
     tc3_vqa/perception     concept assignment and its checks
     tc3_vqa/annotation     equipment boxes, answer regions, caption masks
     tc3_vqa/construction   passage selection, question assembly, regeneration
-    tc3_vqa/verification   claim-level entailment gate
+    tc3_vqa/verification   entailment check, audits of truncated quotations and of the 2021 guideline edition
     tc3_vqa/consensus      recognition consensus of six models
-    tc3_vqa/release        release assembly and the public package
-    tc3_vqa/eval           baseline evaluation, controls, release-wide audit
+    tc3_vqa/release        release assembly, license screen, splits, construction records and the public package
+    tc3_vqa/eval           baseline evaluation, visual-dependence controls, scorer checks, intervals, release-wide audit
     tc3_vqa/ablation       reference answers versus model-authored answers
     tc3_vqa/analysis       figures and table checks
-    tc3_vqa/adjudication   the physician adjudication sample
+    tc3_vqa/adjudication   the rating sample, the rating protocol and the physician adjudication
     prompts/                prompts of the steps run through a vision-language model with file access
     scripts/                run_prompt_batch.py, which replays those prompts through the Messages API
     configs/                SLURM examples for the GPU steps
@@ -59,8 +60,8 @@ those prompts are in `prompts/` and can be replayed with
    writes the four question types with every answer matched to its exact corpus span, gates them on claim-level
    entailment, and regenerates whatever the reviews flag.
 6. **Release** (`tc3_vqa.consensus`, `tc3_vqa.adjudication`, `tc3_vqa.release`) runs the six-model recognition
-   consensus, folds in the rater notes, records source licenses and reachability, computes the frame features, and
-   writes the public package.
+   consensus, combines and applies the physicians' decisions, reads the license notice of every source video, builds
+   the splits, computes the frame features, and writes the public package.
 
 ## Evaluation
 
@@ -73,14 +74,28 @@ those prompts are in `prompts/` and can be replayed with
     python -m tc3_vqa.eval.release_audit --model <hf id> --tag <tag> && python -m tc3_vqa.eval.release_audit_analyze --models <tags>
     python -m tc3_vqa.eval.build_yolo_dataset <out dir> && yolo detect train model=yolov8s.pt data=<out dir>/data.yaml epochs=100 imgsz=640
 
+The visual-dependence controls ask every question with its frames, without an image, and with frames of another item of
+the same concept:
+
+    python -m tc3_vqa.eval.build_visdep_inputs
+    sbatch --export=ALL,MODEL=<hf id>,TAG=<tag> configs/visual_dependence.sbatch
+    python -m tc3_vqa.eval.score_visdep
+    python -m tc3_vqa.eval.rescore_release <package> <visdep dir> <results dir>      # reference values of the five models
+    python -m tc3_vqa.eval.subset_results <package> <visdep dir> <results dir>       # adjudicated and model-consensus subsets
+    TC3_VQA_VISDEP=<visdep dir> TC3_VQA_RESULTS=<results dir> python -m tc3_vqa.eval.uncertainty
+
+`uncertainty` resamples source videos in a fixed order, so a rerun gives the same intervals. The run behind the deposited
+`results/uncertainty.json` did not fix this order; interval ends of a rerun differ from the deposited ones by at most
+0.011, and all point values are equal.
+
 The comparison with model-authored QA is in tc3_vqa/ablation: `gen_conventional` (open models) and `prep_answer_only`
 with `collect_batches` (API-served model) produce the arms, `build_judge_inputs` builds blinded judge inputs,
 `judge` runs the local judges, and `analyze`, `figure_data` and `paired_rubric` aggregate them. `gen_conventional`
 takes `--concept-given` to state the audited concept in the prompt, or `--concept-from <tag>` to state the concept
 the same model chose in the consensus run `<tag>`.
 
-`python -m tc3_vqa.analysis.verify_tables` checks every table and quoted count of the paper against the released
-package (set `TC3_VQA_RELEASE` to its root). `make_plots` draws Figures 4 and 5 and `ablation_panels` draws Figure 6 from
+`python -m tc3_vqa.analysis.verify_tables` recomputes the tables and counts of the paper from the released package (set
+`TC3_VQA_RELEASE` to its root). Checks that need working files of the construction are skipped when those are absent. `make_plots` draws Figures 4 and 5 and `ablation_panels` draws Figure 6 from
 the same package (`ablation_examples` holds the three examples); they write to `TC3_VQA_FIGURES`.
 
 ## License
@@ -105,4 +120,7 @@ The journal citation will be added here when it is published.
 }
 ```
 
-Dataset: Kim, J. et al. TC3-VQA, version 1.1. Zenodo, https://doi.org/10.5281/zenodo.23170287 (2026).
+Dataset: Kim, J. et al. TC3-VQA, version 1.2. Zenodo, https://doi.org/10.5281/zenodo.25705773 (2026).
+
+Code: Kim, J. et al. TC3-VQA: construction and evaluation code, version 1.2.0. Zenodo,
+https://doi.org/10.5281/zenodo.25707428 (2026).

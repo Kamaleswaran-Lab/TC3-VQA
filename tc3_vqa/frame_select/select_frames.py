@@ -54,7 +54,7 @@ def shot_list(video_path: str, downscale: int, frame_skip: int):
     scenes = sm.get_scene_list()
     out = []
     if not scenes:
-        # whole video is one shot — return its full span
+        # whole video is one shot: return its full span
         dur = video.duration.get_seconds() if video.duration else 0.0
         return [(0.0, dur)] if dur > 0 else []
     for s, e in scenes:
