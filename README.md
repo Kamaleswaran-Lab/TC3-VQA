@@ -29,7 +29,7 @@ that produced it and the scripts that scored the baseline models.
     scripts/                run_prompt_batch.py, which replays those prompts through the Messages API
     configs/                SLURM examples for the GPU steps
     docs/pipeline.md        every script of the build, in order
-    results/                model answers of the neutral-question control
+    results/                model answers of the neutral-question control; outcome of the frame reconstruction
 
 ## Installation
 
@@ -41,6 +41,24 @@ MoritzLaurer/DeBERTa-v3-base-mnli-fever-anli and retrieval uses BAAI/bge-large-e
 
 Set the working directories before running anything (see configs/README.md). Scripts run as modules, for example
 `python -m tc3_vqa.frame_select.select_frames --help`.
+
+## Rebuilding the frames
+
+`tc3_vqa/release/fetch_frames.py` downloads the source videos and writes the frames. It is an updated version of the
+script in the dataset package: it repeats failed downloads and corrects 50 frames found to be one video frame late. Videos
+that are still skipped can often be downloaded by running it again.
+
+    python tc3_vqa/release/fetch_frames.py --core <dataset>/data/items.jsonl --out <frames> --cookies cookies.txt
+
+yt-dlp 2026.10.21 or later and ffmpeg are required. Without `--cookies` (a cookies.txt of a signed-in YouTube session), the
+36 age-restricted videos are skipped. For these videos the test below also needed Node.js and
+`--ytdlp-args "--js-runtimes node --extractor-args youtube:player_js_variant=tv"`. Leave the second option out for public
+videos, whose downloads it can block; `--video <id>` runs one video at a time.
+
+`results/frame_reconstruction.csv` lists the outcome for each of the 854 frames in December 2026, with a signed-in session
+for the age-restricted videos: 834 matched the original at the recorded timestamp, 7 matched the video frame just before it,
+and 13 belong to three videos that are no longer available. `correlation_previous_frame` is given where that frame was
+compared. The file of the same name in version 1.2 of the dataset records an earlier run without a signed-in session.
 
 ## Pipeline
 
